@@ -1,5 +1,5 @@
 /*!
- * SquarelyMarkUp v1.6
+ * SquarelyMarkUp v1.7
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
  * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
@@ -14,16 +14,29 @@
   })();
   var D = (S && S.dataset) || {};
 
+  /* Config may come from window.SMK (preferred, nothing to misparse)
+     or from data- attributes on the script tag. */
+  var G = window.SMK || {};
+
+  function log(msg) { try { console.log("[SquarelyMarkUp] " + msg); } catch (e) {} }
+
   var CFG = {
-    url: D.supabaseUrl || "https://YOUR-PROJECT.supabase.co",
-    key: D.supabaseKey || "YOUR-ANON-KEY",
-    site: D.siteKey || "site",
-    token: D.token || "review",
-    teamToken: D.teamToken || "",
-    table: D.table || "smk_comments",
-    bucket: D.bucket || "smk",
-    mobileWidth: parseInt(D.mobileWidth || "767", 10)
+    url: G.url || D.supabaseUrl || "",
+    key: G.key || D.supabaseKey || "",
+    site: G.site || D.siteKey || "",
+    token: G.token || D.token || "",
+    teamToken: G.team || D.teamToken || "",
+    table: G.table || D.table || "smk_comments",
+    bucket: G.bucket || D.bucket || "smk",
+    mobileWidth: parseInt(G.mobileWidth || D.mobileWidth || "767", 10)
   };
+
+  if (!CFG.url || !CFG.key || !CFG.site || !CFG.token) {
+    log("config missing. url=" + !!CFG.url + " key=" + !!CFG.key +
+        " site=" + JSON.stringify(CFG.site) + " token=" + JSON.stringify(CFG.token) +
+        ". Set window.SMK before this script, or fix the data- attributes.");
+    return;
+  }
 
   /* Activation. data-mode="both" (default) | "token" | "admin" */
   var MODE = (D.mode || "both").toLowerCase();
@@ -39,7 +52,7 @@
     }
     return here === p;
   });
-  if (!hostOk) return;
+  if (!hostOk) { log("host " + here + " not in allowed list"); return; }
 
   var QS = new URLSearchParams(location.search);
   var FRAME = QS.get("smkframe") === "1";
@@ -47,7 +60,10 @@
   var framed = true;
   try { framed = window.self !== window.top; } catch (e) { framed = true; }
   /* Refuse the Squarespace page editor iframe, but allow our own mobile frame. */
-  if (framed && !FRAME && D.allowFrame !== "true") return;
+  if (framed && !FRAME && D.allowFrame !== "true" && G.allowFrame !== true) {
+    log("running inside an iframe (the Squarespace editor). Add allowFrame:true to override.");
+    return;
+  }
 
   var FLAG = "smk:on:" + CFG.site;
   var HIDE = "smk:hide:" + CFG.site;
@@ -87,7 +103,15 @@
   var byToken = ls.get(FLAG) === "1" && (MODE !== "admin" || isTeam);
   var byAdmin = MODE !== "token" && ls.get(HIDE) !== "1" && isAdmin();
   var ADMIN = isTeam || (byAdmin && !byToken);
-  if (!byToken && !byAdmin) return;
+  if (!byToken && !byAdmin) {
+    log("not active. url token=" + JSON.stringify(q) +
+        " | expected client=" + JSON.stringify(CFG.token) +
+        " team=" + JSON.stringify(CFG.teamToken) +
+        " | stored=" + JSON.stringify(ls.get(FLAG)) +
+        " hidden=" + JSON.stringify(ls.get(HIDE)));
+    return;
+  }
+  log("active" + (ADMIN ? " (admin)" : "") + " on " + location.pathname);
 
   /* Mobile preview: the outer page becomes a shell holding the real page in a
      narrow same origin iframe, so the site's own media queries actually fire. */
