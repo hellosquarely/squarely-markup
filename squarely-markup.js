@@ -1,5 +1,5 @@
 /*!
- * SquarelyMarkUp v1.4
+ * SquarelyMarkUp v1.5
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
  * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
@@ -50,6 +50,7 @@
 
   var FLAG = "smk:on:" + CFG.site;
   var HIDE = "smk:hide:" + CFG.site;
+  var PINS = "smk:pins:" + CFG.site;
   var ls = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -222,6 +223,10 @@
       ls.del(FLAG); ls.set(HIDE, "1");
       (FRAME ? window.top : window).location.href = location.pathname;
     });
+    root.getElementById("eye").addEventListener("click", function () {
+      setPins(ls.get(PINS) === "0");
+    });
+    setPins(ls.get(PINS) !== "0");
     root.getElementById("mob").addEventListener("click", function () {
       if (FRAME) window.top.location.href = location.pathname;
       else location.href = location.pathname + "?smkview=mobile";
@@ -248,6 +253,14 @@
   }
 
   /* ---------------- pinning ---------------- */
+  function setPins(on) {
+    ls.set(PINS, on ? "1" : "0");
+    if (layer) layer.style.display = on ? "block" : "none";
+    var b = root.getElementById("eye");
+    if (b) { b.textContent = on ? "Hide pins" : "Show pins"; b.classList.toggle("off", !on); }
+    if (!on) hidePop();
+  }
+
   function setPinning(on) {
     pinning = on;
     document.documentElement.style.cursor = on ? "crosshair" : "";
@@ -333,7 +346,7 @@
         return api("POST", "", draft);
       }).then(function (rows) {
         items.push(rows && rows[0] ? rows[0] : draft);
-        staged = []; hidePop(); draw(); toast("Comment added");
+        staged = []; hidePop(); setPins(true); draw(); toast("Comment added");
       }).catch(function (e) {
         btn.disabled = false; btn.textContent = "Add comment";
         toast("Could not save: " + e.message);
@@ -499,13 +512,14 @@
     return '<div id="layer"></div><div id="pop"></div>' +
       '<div id="banner">Click the spot you want to comment on</div>' +
       '<div id="dock">' +
+        '<button id="eye" class="chip sm">Hide pins</button>' +
         '<button id="mob" class="chip sm">Mobile</button>' +
         '<button id="listBtn" class="chip">Comments<span id="count">0</span></button>' +
         '<button id="fab" class="chip go">Add comment</button></div>' +
       '<div id="sheet">' +
         '<div class="sh"><b>This page</b><span class="brand">SquarelyMarkUp</span><span class="adm">admin</span>' +
           '<span style="flex:1"></span>' +
-          '<button id="quit" class="lnk">Turn off</button>' +
+          '<button id="quit" class="lnk">Exit review</button>' +
           '<button id="closeSheet" class="lnk">Close</button></div>' +
         '<div id="rows"></div></div><div id="toast"></div>';
   }
@@ -561,6 +575,7 @@
       '.chip{background:#fff;border:1px solid #DDE1E8;border-radius:22px;padding:11px 16px;font-size:14px;font-weight:650;' +
         'box-shadow:0 6px 20px rgba(18,21,28,.18);display:flex;align-items:center;gap:7px}' +
       '.chip.sm{padding:11px 13px;font-size:13px;color:#5A6172}' +
+      '.chip.sm.off{background:#12151C;color:#fff;border-color:#12151C}' +
       '.chip.go{background:#FFC300;border-color:#E0A400}.chip.go.on{background:#2B44E8;color:#fff;border-color:#2B44E8}' +
       '#count{background:#12151C;color:#fff;font:700 11px ui-monospace,monospace;min-width:19px;height:19px;' +
         'border-radius:10px;display:grid;place-items:center;padding:0 5px}' +
