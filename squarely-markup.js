@@ -1,5 +1,5 @@
 /*!
- * SquarelyMarkUp v1.7
+ * SquarelyMarkUp v1.8
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
  * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
@@ -465,10 +465,14 @@
       (c.status === "done" ? '<div class="dn">Done' + (c.resolved_by ? " by " + esc(c.resolved_by) : "") + '</div>' : '') +
       reps +
       '<textarea id="pr" placeholder="Reply"></textarea>' +
-      '<div class="pr"><button id="pd" class="ghost danger">Delete</button>' +
-      '<button id="pk" class="ghost">' + (c.status === "done" ? "Reopen" : "Resolve") + '</button>' +
+      '<div class="pr">' +
+      (ADMIN
+        ? '<button id="pd" class="ghost danger">Delete</button>' +
+          '<button id="pk" class="ghost">' + (c.status === "done" ? "Reopen" : "Resolve") + '</button>'
+        : '') +
       '<button id="pp" class="solid">Reply</button></div>');
 
+    if (ADMIN) {
     root.getElementById("pk").onclick = function () {
       var on = c.status !== "done";
       var patch = on
@@ -485,6 +489,7 @@
         hidePop(); draw();
       });
     };
+    }
     root.getElementById("pp").onclick = function () {
       var txt = root.getElementById("pr").value.trim();
       if (!txt) return;
