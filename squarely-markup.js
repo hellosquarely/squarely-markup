@@ -1,8 +1,9 @@
 /*!
- * SquarelyMarkUp v1.0
+ * SquarelyMarkUp v1.2
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
- * Dormant for real visitors. Activates only with ?markup=YOUR_TOKEN
+ * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
+ * for a logged in Squarespace admin. Turn off in page, or with ?markup=off
  */
 (function () {
   "use strict";
@@ -21,14 +22,23 @@
     table: D.table || "smk_comments"
   };
 
-  /* Host allowlist. Defaults to Squarespace built-in domains only, so the
-     widget dies automatically the moment the site goes live on its real domain.
-     Override with data-hosts="*.squarespace.com,staging.example.com" or "*" for anywhere. */
-  var HOSTS = (D.hosts || "*.squarespace.com,*.sqsp.net")
-    .split(",").map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+  /* ------------------------------------------------------------------ *
+   * Activation
+   *
+   * data-mode="both"   default. Token link OR a logged in Squarespace admin.
+   *           "token"  client review only. Invisible to you unless you use a link.
+   *           "admin"  you only. Clients cannot see it even with a valid token.
+   *
+   * data-hosts limits which domains it may run on. Default is anywhere, so it
+   * keeps working after the site moves to its real domain. Narrow it with
+   * data-hosts="*.squarespace.com" if you want it to die at go live.
+   * ------------------------------------------------------------------ */
+  var MODE = (D.mode || "both").toLowerCase();
 
+  var HOSTS = (D.hosts || "*").split(",")
+    .map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
   var here = location.hostname.toLowerCase();
-  var allowed = HOSTS.some(function (p) {
+  var hostOk = HOSTS.some(function (p) {
     if (p === "*") return true;
     if (p.slice(0, 2) === "*.") {
       var base = p.slice(2);
@@ -36,9 +46,17 @@
     }
     return here === p;
   });
-  if (!allowed) return;
+  if (!hostOk) return;
+
+  /* Never run inside the Squarespace page editor. The editor loads the site in
+     an iframe and intercepts clicks to select blocks, so pin placement would
+     fight it. Use Preview, or view the site logged in, instead. */
+  var framed = true;
+  try { framed = window.self !== window.top; } catch (e) { framed = true; }
+  if (framed && D.allowFrame !== "true") return;
 
   var FLAG = "smk:on:" + CFG.site;
+  var HIDE = "smk:hide:" + CFG.site;
   var NAME = "smk:name";
   var ls = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -46,10 +64,28 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
+  /* Logged in Squarespace admin, so the widget appears for you without a link.
+     Best effort across templates. Falls back to the token path if it misses. */
+  function isAdmin() {
+    try {
+      var c = window.Static && window.Static.SQUARESPACE_CONTEXT;
+      if (c && c.authenticatedAccount) return true;
+    } catch (e) {}
+    try {
+      var cl = document.documentElement.className + " " + (document.body ? document.body.className : "");
+      if (/sqs-edit-mode|sqs-is-authenticated|squarespace-authenticated/.test(cl)) return true;
+    } catch (e) {}
+    return false;
+  }
+
   var q = new URLSearchParams(location.search).get("markup");
-  if (q === "off") { ls.del(FLAG); return; }
-  if (q && q === CFG.token) ls.set(FLAG, "1");
-  if (ls.get(FLAG) !== "1") return;
+  if (q === "off") { ls.del(FLAG); ls.set(HIDE, "1"); return; }
+  if (q === "on" || (q && q === CFG.token)) { ls.del(HIDE); ls.set(FLAG, "1"); }
+
+  var byToken = MODE !== "admin" && ls.get(FLAG) === "1";
+  var byAdmin = MODE !== "token" && ls.get(HIDE) !== "1" && isAdmin();
+  var ADMIN = byAdmin && !byToken;
+  if (!byToken && !byAdmin) return;
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
@@ -130,8 +166,9 @@
     root.getElementById("listBtn").addEventListener("click", toggleSheet);
     root.getElementById("closeSheet").addEventListener("click", toggleSheet);
     root.getElementById("quit").addEventListener("click", function () {
-      ls.del(FLAG); location.href = location.pathname;
+      ls.del(FLAG); ls.set(HIDE, "1"); location.href = location.pathname;
     });
+    if (ADMIN) root.getElementById("sheet").classList.add("admin");
 
     document.addEventListener("click", onDocClick, true);
     document.addEventListener("keydown", function (e) {
@@ -328,7 +365,7 @@
         '<button id="fab" class="chip go">Add comment</button>' +
       '</div>' +
       '<div id="sheet">' +
-        '<div class="sh"><b>This page</b><span class="brand">SquarelyMarkUp</span>' +
+        '<div class="sh"><b>This page</b><span class="brand">SquarelyMarkUp</span><span class="adm">admin</span>' +
           '<span style="flex:1"></span>' +
           '<button id="quit" class="lnk">Turn off</button>' +
           '<button id="closeSheet" class="lnk">Close</button></div>' +
@@ -375,6 +412,9 @@
       '#sheet.open{display:flex}' +
       '.sh{display:flex;align-items:center;gap:8px;padding:11px 12px;border-bottom:1px solid #DDE1E8;font-size:13px}' +
       '.brand{font:600 9.5px ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:#9AA1B1}' +
+      '.adm{display:none;font:700 9.5px ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;' +
+        'background:#12151C;color:#FFC300;border-radius:4px;padding:2px 5px}' +
+      '#sheet.admin .adm{display:inline-block}' +
       '.lnk{font-size:12px;font-weight:650;color:#5A6172}' +
       '#rows{overflow-y:auto;padding:8px}' +
       '.row{display:flex;gap:9px;padding:9px;border-radius:9px;cursor:pointer;align-items:flex-start}' +
