@@ -21,6 +21,23 @@
     table: D.table || "smk_comments"
   };
 
+  /* Host allowlist. Defaults to Squarespace built-in domains only, so the
+     widget dies automatically the moment the site goes live on its real domain.
+     Override with data-hosts="*.squarespace.com,staging.example.com" or "*" for anywhere. */
+  var HOSTS = (D.hosts || "*.squarespace.com,*.sqsp.net")
+    .split(",").map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+
+  var here = location.hostname.toLowerCase();
+  var allowed = HOSTS.some(function (p) {
+    if (p === "*") return true;
+    if (p.slice(0, 2) === "*.") {
+      var base = p.slice(2);
+      return here === base || here.slice(-(base.length + 1)) === "." + base;
+    }
+    return here === p;
+  });
+  if (!allowed) return;
+
   var FLAG = "smk:on:" + CFG.site;
   var NAME = "smk:name";
   var ls = {
