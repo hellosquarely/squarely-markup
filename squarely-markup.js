@@ -1,5 +1,5 @@
 /*!
- * SquarelyMarkUp v1.5
+ * SquarelyMarkUp v1.6
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
  * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
@@ -19,6 +19,7 @@
     key: D.supabaseKey || "YOUR-ANON-KEY",
     site: D.siteKey || "site",
     token: D.token || "review",
+    teamToken: D.teamToken || "",
     table: D.table || "smk_comments",
     bucket: D.bucket || "smk",
     mobileWidth: parseInt(D.mobileWidth || "767", 10)
@@ -51,6 +52,7 @@
   var FLAG = "smk:on:" + CFG.site;
   var HIDE = "smk:hide:" + CFG.site;
   var PINS = "smk:pins:" + CFG.site;
+  var TEAM = "smk:team:" + CFG.site;
   var ls = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -70,12 +72,21 @@
   }
 
   var q = QS.get("markup");
-  if (q === "off") { ls.del(FLAG); ls.set(HIDE, "1"); return; }
-  if (q === "on" || (q && q === CFG.token)) { ls.del(HIDE); ls.set(FLAG, "1"); }
+  if (q === "off") { ls.del(FLAG); ls.del(TEAM); ls.set(HIDE, "1"); return; }
 
-  var byToken = MODE !== "admin" && ls.get(FLAG) === "1";
+  if (q && CFG.teamToken && q === CFG.teamToken) {
+    /* Your own permanent link. Never rotates, works logged in or out. */
+    ls.del(HIDE); ls.set(FLAG, "1"); ls.set(TEAM, "1");
+  } else if (q && q === CFG.token) {
+    ls.del(HIDE); ls.set(FLAG, "1"); ls.del(TEAM);
+  } else if (q === "on") {
+    ls.del(HIDE); ls.set(FLAG, "1");
+  }
+
+  var isTeam = ls.get(TEAM) === "1";
+  var byToken = ls.get(FLAG) === "1" && (MODE !== "admin" || isTeam);
   var byAdmin = MODE !== "token" && ls.get(HIDE) !== "1" && isAdmin();
-  var ADMIN = byAdmin && !byToken;
+  var ADMIN = isTeam || (byAdmin && !byToken);
   if (!byToken && !byAdmin) return;
 
   /* Mobile preview: the outer page becomes a shell holding the real page in a
@@ -220,7 +231,7 @@
     root.getElementById("listBtn").addEventListener("click", toggleSheet);
     root.getElementById("closeSheet").addEventListener("click", toggleSheet);
     root.getElementById("quit").addEventListener("click", function () {
-      ls.del(FLAG); ls.set(HIDE, "1");
+      ls.del(FLAG); ls.del(TEAM); ls.set(HIDE, "1");
       (FRAME ? window.top : window).location.href = location.pathname;
     });
     root.getElementById("eye").addEventListener("click", function () {
