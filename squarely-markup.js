@@ -1,5 +1,5 @@
 /*!
- * SquarelyMarkUp v1.8
+ * SquarelyMarkUp v1.9
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
  * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
@@ -267,6 +267,7 @@
       else location.href = location.pathname + "?smkview=mobile";
     });
     if (ADMIN) sheet.classList.add("admin");
+    root.getElementById("send").addEventListener("click", submitAll);
     if (FRAME) root.getElementById("mob").textContent = "Exit mobile";
 
     document.addEventListener("click", onDocClick, true);
@@ -519,6 +520,26 @@
     });
   }
 
+  function submitAll() {
+    var b = root.getElementById("send");
+    if (b.disabled) return;
+    b.disabled = true; b.textContent = "Sending...";
+    fetch(CFG.url + "/functions/v1/smk-notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + CFG.key, apikey: CFG.key },
+      body: JSON.stringify({ site_key: CFG.site })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) throw new Error(d.error);
+      b.textContent = d.sent ? "Sent, thank you" : "Nothing new to send";
+      toast(d.sent ? "Sent to Squarely. " + d.sent + " comment" + (d.sent > 1 ? "s" : "") + "."
+                   : "Everything has already been sent.");
+      setTimeout(function () { b.disabled = false; b.textContent = "Send to Squarely"; }, 6000);
+    }).catch(function (e) {
+      b.disabled = false; b.textContent = "Send to Squarely";
+      toast("Could not send: " + e.message);
+    });
+  }
+
   function toggleSheet() { sheet.classList.toggle("open"); hidePop(); }
 
   function showPop(x, y, html) {
@@ -561,7 +582,8 @@
           '<span style="flex:1"></span>' +
           '<button id="quit" class="lnk">Exit review</button>' +
           '<button id="closeSheet" class="lnk">Close</button></div>' +
-        '<div id="rows"></div></div><div id="toast"></div>';
+        '<div id="rows"></div>' +
+        '<button id="send" class="send">Send to Squarely</button></div><div id="toast"></div>';
   }
 
   function css() {
@@ -631,6 +653,9 @@
         'background:#12151C;color:#FFC300;border-radius:4px;padding:2px 5px}' +
       '#sheet.admin .adm{display:inline-block}' +
       '.lnk{font-size:12px;font-weight:650;color:#5A6172}' +
+      '.send{margin:0;border-top:1px solid #DDE1E8;background:#0E7C66;color:#fff;' +
+        'padding:15px;font-size:14.5px;font-weight:700;width:100%;flex:0 0 auto}' +
+      '.send:hover{background:#0B6654}.send[disabled]{opacity:.7;cursor:default}' +
       '#rows{overflow-y:auto;padding:8px}' +
       '.row{display:flex;gap:9px;padding:9px;border-radius:9px;cursor:pointer;align-items:flex-start}' +
       '.row:hover{background:#F2F4F8}.row.done{opacity:.55}' +
