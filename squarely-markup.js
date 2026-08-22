@@ -1,5 +1,5 @@
 /*!
- * SquarelyMarkUp v2.0
+ * SquarelyMarkUp v2.1
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
  * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
@@ -31,7 +31,7 @@
     accent: G.accent || D.accent || "#FFC300",
     accentText: G.accentText || D.accentText || "#12151C",
     sendColor: G.sendColor || D.sendColor || "#0E7C66",
-    mobileWidth: parseInt(G.mobileWidth || D.mobileWidth || "767", 10)
+    mobileWidth: parseInt(G.mobileWidth || D.mobileWidth || "390", 10)
   };
 
   if (!CFG.url || !CFG.key || !CFG.site || !CFG.token) {
@@ -186,22 +186,17 @@
         'font:650 13px -apple-system,BlinkMacSystemFont,sans-serif;flex:0 0 auto">' +
         '<span style="font:700 10px ui-monospace,monospace;letter-spacing:.08em;color:#FFC300">MOBILE PREVIEW</span>' +
         '<span style="flex:1"></span>' +
-        '<button data-w="390" class="smkw">390</button>' +
-        '<button data-w="' + w + '" class="smkw">' + w + '</button>' +
         '<button id="smkx" style="background:#FFC300;color:#12151C;border:none;border-radius:16px;' +
           'padding:7px 13px;font:650 13px inherit;cursor:pointer">Exit</button></div>' +
       '<div style="flex:1 1 auto;display:flex;justify-content:center;overflow:hidden;padding-bottom:10px">' +
         '<iframe id="smkf" style="width:' + w + 'px;max-width:100%;height:100%;border:none;' +
           'background:#fff;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.5)"></iframe></div>' +
-      '<style>.smkw{background:transparent;color:#9AA1B1;border:1px solid #3A4050;border-radius:14px;' +
-        'padding:5px 11px;font:650 12px ui-monospace,monospace;cursor:pointer}.smkw:hover{color:#fff}</style>';
+'';
     document.body.appendChild(h);
     var f = h.querySelector("#smkf");
     f.src = location.pathname + "?smkframe=1";
     h.querySelector("#smkx").onclick = function () { location.href = location.pathname; };
-    Array.prototype.forEach.call(h.querySelectorAll(".smkw"), function (b) {
-      b.onclick = function () { f.style.width = b.dataset.w + "px"; };
-    });
+
   }
 
   /* ---------------- anchoring ---------------- */
