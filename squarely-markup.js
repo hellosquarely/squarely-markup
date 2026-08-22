@@ -1,5 +1,5 @@
 /*!
- * SquarelyMarkUp v1.9
+ * SquarelyMarkUp v2.0
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
  * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
@@ -28,6 +28,9 @@
     teamToken: G.team || D.teamToken || "",
     table: G.table || D.table || "smk_comments",
     bucket: G.bucket || D.bucket || "smk",
+    accent: G.accent || D.accent || "#FFC300",
+    accentText: G.accentText || D.accentText || "#12151C",
+    sendColor: G.sendColor || D.sendColor || "#0E7C66",
     mobileWidth: parseInt(G.mobileWidth || D.mobileWidth || "767", 10)
   };
 
@@ -426,6 +429,9 @@
     var open = items.filter(function (c) { return c.status !== "done"; }).length;
     count.textContent = open;
     count.style.display = open ? "grid" : "none";
+    var unsent = items.filter(function (c) { return !c.submitted_at; }).length;
+    var sb = root.getElementById("send");
+    if (sb && !sb.disabled) sb.style.display = unsent ? "flex" : "none";
     drawList();
   }
 
@@ -530,12 +536,12 @@
       body: JSON.stringify({ site_key: CFG.site })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) throw new Error(d.error);
-      b.textContent = d.sent ? "Sent, thank you" : "Nothing new to send";
+      b.textContent = d.sent ? "Sent" : "Nothing new";
       toast(d.sent ? "Sent to Squarely. " + d.sent + " comment" + (d.sent > 1 ? "s" : "") + "."
                    : "Everything has already been sent.");
-      setTimeout(function () { b.disabled = false; b.textContent = "Send to Squarely"; }, 6000);
+      setTimeout(function () { b.disabled = false; b.textContent = "Send"; pull(); }, 5000);
     }).catch(function (e) {
-      b.disabled = false; b.textContent = "Send to Squarely";
+      b.disabled = false; b.textContent = "Send";
       toast("Could not send: " + e.message);
     });
   }
@@ -576,26 +582,27 @@
         '<button id="eye" class="chip sm">Hide pins</button>' +
         '<button id="mob" class="chip sm">Mobile</button>' +
         '<button id="listBtn" class="chip">Comments<span id="count">0</span></button>' +
-        '<button id="fab" class="chip go">Add comment</button></div>' +
+        '<button id="fab" class="chip go">Add comment</button>' +
+        '<button id="send" class="chip send">Send</button></div>' +
       '<div id="sheet">' +
         '<div class="sh"><b>This page</b><span class="brand">SquarelyMarkUp</span><span class="adm">admin</span>' +
           '<span style="flex:1"></span>' +
           '<button id="quit" class="lnk">Exit review</button>' +
           '<button id="closeSheet" class="lnk">Close</button></div>' +
-        '<div id="rows"></div>' +
-        '<button id="send" class="send">Send to Squarely</button></div><div id="toast"></div>';
+        '<div id="rows"></div></div><div id="toast"></div>';
   }
 
   function css() {
     return '<style>' +
+      ':host{--acc:' + CFG.accent + ';--acc-t:' + CFG.accentText + ';--send:' + CFG.sendColor + '}' +
       ':host,*{box-sizing:border-box}' +
       'button{font:inherit;cursor:pointer;border:none;background:none}' +
       '#layer,#pop,#dock,#sheet,#banner,#toast{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#12151C}' +
       '#layer{position:absolute;top:0;left:0}' +
       '.pin{position:absolute;transform:translate(-50%,-100%);width:28px;height:34px;display:grid;place-items:center;' +
-        'font:700 12px ui-monospace,Menlo,monospace;color:#12151C;padding-bottom:6px;' +
+        'font:700 12px ui-monospace,Menlo,monospace;color:var(--acc-t);padding-bottom:6px;' +
         'filter:drop-shadow(0 2px 5px rgba(18,21,28,.4));pointer-events:auto;transition:transform .12s}' +
-      '.pin::before{content:"";position:absolute;inset:0;background:#FFC300;' +
+      '.pin::before{content:"";position:absolute;inset:0;background:var(--acc);' +
         'clip-path:polygon(50% 100%,0% 62%,0% 0%,100% 0%,100% 62%);border-radius:7px 7px 0 0;z-index:-1}' +
       '.pin::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;' +
         'border:1.5px solid #fff;display:none}' +
@@ -631,14 +638,19 @@
       '.pr{display:flex;gap:6px}.pr button{flex:1;padding:9px;border-radius:8px;font-size:13px;font-weight:650}' +
       '.pr button[disabled]{opacity:.6}' +
       '.ghost{border:1px solid #DDE1E8;color:#5A6172}.danger{color:#C62B2B}.solid{background:#2B44E8;color:#fff}' +
-      '.tag{font:700 11px ui-monospace,monospace;background:#FFC300;border-radius:5px;padding:2px 6px}' +
+      '.tag{font:700 11px ui-monospace,monospace;background:var(--acc);color:var(--acc-t);border-radius:5px;padding:2px 6px}' +
       '.tag.done{background:#0E7C66;color:#fff}' +
-      '#dock{position:fixed;right:14px;bottom:14px;display:flex;gap:8px;pointer-events:auto;z-index:5}' +
+      '#dock{position:fixed;right:14px;bottom:14px;left:14px;display:flex;gap:8px;flex-wrap:wrap;' +
+        'justify-content:flex-end;pointer-events:none;z-index:5}' +
+      '#dock>button{pointer-events:auto}' +
       '.chip{background:#fff;border:1px solid #DDE1E8;border-radius:22px;padding:11px 16px;font-size:14px;font-weight:650;' +
         'box-shadow:0 6px 20px rgba(18,21,28,.18);display:flex;align-items:center;gap:7px}' +
       '.chip.sm{padding:11px 13px;font-size:13px;color:#5A6172}' +
       '.chip.sm.off{background:#12151C;color:#fff;border-color:#12151C}' +
-      '.chip.go{background:#FFC300;border-color:#E0A400}.chip.go.on{background:#2B44E8;color:#fff;border-color:#2B44E8}' +
+      '.chip.go{background:var(--acc);color:var(--acc-t);border-color:transparent}' +
+      '.chip.go.on{background:#2B44E8;color:#fff;border-color:#2B44E8}' +
+      '.chip.send{background:var(--send);color:#fff;border-color:transparent}' +
+      '.chip.send[disabled]{opacity:.75;cursor:default}' +
       '#count{background:#12151C;color:#fff;font:700 11px ui-monospace,monospace;min-width:19px;height:19px;' +
         'border-radius:10px;display:grid;place-items:center;padding:0 5px}' +
       '#banner{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:none;background:#2B44E8;color:#fff;' +
@@ -653,9 +665,7 @@
         'background:#12151C;color:#FFC300;border-radius:4px;padding:2px 5px}' +
       '#sheet.admin .adm{display:inline-block}' +
       '.lnk{font-size:12px;font-weight:650;color:#5A6172}' +
-      '.send{margin:0;border-top:1px solid #DDE1E8;background:#0E7C66;color:#fff;' +
-        'padding:15px;font-size:14.5px;font-weight:700;width:100%;flex:0 0 auto}' +
-      '.send:hover{background:#0B6654}.send[disabled]{opacity:.7;cursor:default}' +
+
       '#rows{overflow-y:auto;padding:8px}' +
       '.row{display:flex;gap:9px;padding:9px;border-radius:9px;cursor:pointer;align-items:flex-start}' +
       '.row:hover{background:#F2F4F8}.row.done{opacity:.55}' +
