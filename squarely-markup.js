@@ -1,5 +1,5 @@
 /*!
- * SquarelyMarkUp v2.2
+ * SquarelyMarkUp v2.3
  * Live site feedback pins for Squarespace.
  * One script tag in Code Injection > Footer covers every page of the site.
  * Dormant for real visitors. Activates via ?markup=TOKEN, or automatically
@@ -275,13 +275,37 @@
     window.addEventListener("resize", place);
     window.addEventListener("load", place);
     setInterval(place, 1200);
-    setInterval(pull, 15000);
+    startPolling();
     pull();
   }
 
+  /* Polling guardrails (v2.3): a forgotten review tab must not burn
+     Supabase egress. Poll at most once a minute, only while the tab is
+     visible and the reviewer has interacted in the last 10 minutes.
+     Returning to the tab refreshes immediately. */
+  var POLL_MS = 60000, IDLE_MS = 10 * 60 * 1000;
+  var lastActive = Date.now(), pollTimer = null;
+  function markActive() { lastActive = Date.now(); }
+  function startPolling() {
+    ["pointerdown", "keydown", "scroll", "touchstart"].forEach(function (ev) {
+      document.addEventListener(ev, markActive, { passive: true });
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) { markActive(); pull(); }
+    });
+    pollTimer = setInterval(function () {
+      if (document.hidden) return;
+      if (Date.now() - lastActive > IDLE_MS) return;
+      pull();
+    }, POLL_MS);
+  }
+
   function pull() {
+    if (document.hidden) return;
     api("GET", "?site_key=eq." + encodeURIComponent(CFG.site) +
-                "&path=eq." + encodeURIComponent(PATH) + "&order=created_at.asc")
+                "&path=eq." + encodeURIComponent(PATH) +
+                "&select=id,path,selector,rx,ry,dx,dy,author,body,body_html,status,replies,attachments,scope,round,resolved_by,submitted_at,created_at" +
+                "&order=created_at.asc")
       .then(function (rows) { items = rows || []; draw(); })
       .catch(function (e) { toast("Cannot reach the comment store. " + e.message); });
   }
